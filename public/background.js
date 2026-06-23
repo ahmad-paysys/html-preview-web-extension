@@ -1,3 +1,8 @@
+// Firefox uses `browser.*`; Chrome uses `chrome.*`. Normalize to `chrome`.
+if (typeof chrome === "undefined" && typeof browser !== "undefined") {
+  var chrome = browser;
+}
+
 function handlePreview(tab, targetUrl) {
   chrome.scripting.executeScript({
     target: { tabId: tab.id },
