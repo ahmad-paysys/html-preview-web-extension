@@ -3,12 +3,15 @@ name: Release
 on:
   push:
     branches: [main]
+    tags: ["v*"]
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  nightly:
+    name: Nightly (unlisted, signed)
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,13 +20,59 @@ jobs:
         id: version
         run: echo "version=$(jq -r .version public/manifest.json)" >> "$GITHUB_OUTPUT"
 
-      - name: Build .xpi
-        run: cd public && zip -r ../html-preview-firefox.xpi .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
-      - name: Create release
+      - name: Sign extension (unlisted)
+        uses: kewisch/action-web-ext@v1
+        id: sign
+        with:
+          cmd: sign
+          source: public
+          channel: unlisted
+          apiKey: ${{ secrets.AMO_JWT_ISSUER }}
+          apiSecret: ${{ secrets.AMO_JWT_SECRET }}
+
+      - name: Create nightly release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: v${{ steps.version.outputs.version }}
-          files: html-preview-firefox.xpi
+          tag_name: nightly-${{ steps.version.outputs.version }}-${{ github.sha }}
+          name: "Nightly ${{ steps.version.outputs.version }} (${{ github.sha }})"
+          prerelease: true
+          files: ${{ steps.sign.outputs.target }}
+          generate_release_notes: true
+
+  amo:
+    name: AMO Release (listed)
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get version from manifest
+        id: version
+        run: echo "version=$(jq -r .version public/manifest.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Submit to AMO (listed)
+        uses: kewisch/action-web-ext@v1
+        id: sign
+        with:
+          cmd: sign
+          source: public
+          channel: listed
+          apiKey: ${{ secrets.AMO_JWT_ISSUER }}
+          apiSecret: ${{ secrets.AMO_JWT_SECRET }}
+          approvalTimeout: 0
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          files: ${{ steps.sign.outputs.target }}
           generate_release_notes: true
