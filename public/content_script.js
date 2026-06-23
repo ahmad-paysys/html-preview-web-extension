@@ -1,15 +1,15 @@
 (() => {
-  const GROUP_SEL  = '.Box-sc-g0xbh4-0 .kcLCKF';
   const PREVIEW_ID = 'html-preview';
   const url        = window.location.href;
 
   if (!GitForgeUtils.isPreviewable(url)) return;
+  if (document.getElementById(PREVIEW_ID)) return;
 
-  const btnGroup = document.querySelector(GROUP_SEL);
-  if (!btnGroup || document.getElementById(PREVIEW_ID)) return;
-
-  const rawA = btnGroup.querySelector('div > a[data-testid="raw-button"]');
+  const rawA = document.querySelector('a[data-testid="raw-button"]');
   if (!rawA) return;
+
+  const btnGroup = rawA.closest('div');
+  if (!btnGroup) return;
 
   const preview = document.createElement('button');
   preview.id          = PREVIEW_ID;
